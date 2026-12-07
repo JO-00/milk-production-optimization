@@ -9,6 +9,8 @@ from data_structures import (
 )
 from scheduled_transitions import fire_transition, step_until_decision
 from simplexe_policy import simplex_policy
+from config_loader import load_config
+
 
 class Color:
     RESET = "\033[0m"
@@ -53,10 +55,11 @@ def print_state_snapshot(net: TimedPetriNet, state: NetState) -> None:
 
 
 def main() -> None:
-    net = build_milk_net()
+    cfg = load_config()
+    net = build_milk_net(cfg["capacities"])
     state = NetState()
-    state.add_tokens("P1", 6, timestamp=0.0)
-    state.add_tokens("ENERGY", 15, timestamp=0.0)
+    state.add_tokens("P1", cfg["initial_milk_income_tokens"], timestamp=0.0)
+    state.add_tokens("ENERGY", cfg["initial_energy_tokens"], timestamp=0.0)
 
     print(f"{Color.BOLD}{Color.CYAN}=== STARTING DAIRY PETRI NET SIMULATION ==={Color.RESET}")
     print(f"{Color.CYAN}[t = {state.global_time:4.1f}h]{Color.RESET} {Color.BOLD}INITIAL STATE{Color.RESET}")

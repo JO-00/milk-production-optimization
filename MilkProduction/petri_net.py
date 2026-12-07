@@ -1,29 +1,50 @@
+from collections.abc import Mapping
 from data_structures import Arc, ControlMode, Place, TimedPetriNet, Transition
 
 
-def build_milk_net() -> TimedPetriNet:
+DEFAULT_CAPACITIES: dict[str, int] = {
+    "P1": 50,
+    "P2": 50,
+    "P3": 50,
+    "P4": 100,
+    "P5": 20,
+    "P6": 25,
+    "P7": 16,
+    "P8": 10,
+    "P9": 30,
+    "P10": 20,
+    "ENERGY": 100,
+    "CAFES": 15,
+    "GROCERS": 20,
+    "RESTAURANTS": 15,
+    "BAKERIES": 15,
+}
+
+PLACE_SPECS: list[tuple[str, str]] = [
+    ("P1", "Milk < 3h (Fresh)"),
+    ("P2", "Milk 3-6h"),
+    ("P3", "Milk 6-10h"),
+    ("P4", "Spoiled Milk"),
+    ("P5", "Bottled Fresh Milk"),
+    ("P6", "Raib & Yogurt"),
+    ("P7", "Cheese Decision Vat"),
+    ("P8", "Solid Cheese (kg)"),
+    ("P9", "Liquid Raw Whey (L)"),
+    ("P10", "Valorized Whey"),
+    ("ENERGY", "Available Energy (0.1 kWh units)"),
+    ("CAFES", "Cafés Demand"),
+    ("GROCERS", "Grocers Demand"),
+    ("RESTAURANTS", "Restaurants Demand"),
+    ("BAKERIES", "Bakeries Demand"),
+]
+
+
+def build_milk_net(capacities: Mapping[str, int] | None = None) -> TimedPetriNet:
+    caps = {**DEFAULT_CAPACITIES, **(capacities or {})}
     net = TimedPetriNet()
 
-    # Places (Everything capped by capacity)
-    places = [
-        Place("P1", "Milk < 3h (Fresh)", capacity=50),
-        Place("P2", "Milk 3-6h", capacity=50),
-        Place("P3", "Milk 6-10h", capacity=50),
-        Place("P4", "Spoiled Milk", capacity=100),
-        Place("P5", "Bottled Fresh Milk", capacity=20),
-        Place("P6", "Raib & Yogurt", capacity=25),
-        Place("P7", "Cheese Decision Vat", capacity=16),
-        Place("P8", "Solid Cheese (kg)", capacity=10),
-        Place("P9", "Liquid Raw Whey (L)", capacity=30),
-        Place("P10", "Valorized Whey", capacity=20),
-        Place("ENERGY", "Available Energy (0.1 kWh units)", capacity=100),
-        Place("CAFES", "Cafés Demand", capacity=15),
-        Place("GROCERS", "Grocers Demand", capacity=20),
-        Place("RESTAURANTS", "Restaurants Demand", capacity=15),
-        Place("BAKERIES", "Bakeries Demand", capacity=15),
-    ]
-    for p in places:
-        net.add_place(p)
+    for place_id, label in PLACE_SPECS:
+        net.add_place(Place(place_id, label, capacity=caps[place_id]))
 
     # Autonomous Transitions (Clock-driven Spoilage: P1 -> P2 -> P3 -> P4)
     auto_transitions = [

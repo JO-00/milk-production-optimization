@@ -1,0 +1,22 @@
+{
+    "initial_energy_tokens" : 15,
+    "initial_milk_income_tokens" : 6,
+    "capacities" : {
+        "P1": 50,
+        "P2" : 50,
+        "P3" : 50,
+        "P4" : 100,
+        "P5" : 20,
+        "P6": 25, 
+        "P7" : 16,
+        "P8" : 10,
+        "P9" : 30,
+        "P10" : 20,
+        "ENERGY" : 100,
+        "CAFES" : 15,
+        "GROCERS" : 20,
+        "RESTAURANTS" : 15,
+        "BAKERIES" : 15
+    }
+
+}

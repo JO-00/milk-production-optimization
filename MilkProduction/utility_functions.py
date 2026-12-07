@@ -1,4 +1,6 @@
 from data_structures  import TimedPetriNet , ArcType, NetState, can_fire , FiringError
+import json
+from typing import TypedDict
 
 
 def is_enabled(transition_id: str, net: TimedPetriNet, marking: dict[str, int]) -> bool:
