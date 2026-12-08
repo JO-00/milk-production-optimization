@@ -11,7 +11,7 @@ OBJECTIVE 2  best_pattern(...)       : calls objective 1 for every admissible pa
 Dependencies: pip install numpy scipy
 """
 
-from Models import*
+from StaffHandling.Models import*
 from itertools import permutations
 
 import numpy as np

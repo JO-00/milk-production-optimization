@@ -2,9 +2,9 @@ import io
 import pandas as pd
 import streamlit as st
 
-from DataExtraction import load_staffing_from_excel
+from StaffHandling.DataExtraction import load_staffing_from_excel
 from guessStaffComposition import*
-from Adjust_Staff_Comosition import optimize_roster
+from StaffHandling.Adjust_Staff_Comosition import optimize_roster
 
 # Import your existing engine (adjust the filename if yours is named differently, e.g. objectif3)
 
