@@ -21,7 +21,7 @@ except ImportError:
 def solve_optimal_plan(
     net: PetriNet,
     state: NetState,
-    sink_weights: Optional[Dict[str, float]],
+    sink_weights: Dict[str, float],
 ) -> Dict[str, int]:
     """
     Computes transition firing counts `sigma` using LP/MILP (HiGHS/Simplex) with
@@ -91,7 +91,7 @@ def simplex_policy(
     net: PetriNet,
     state: NetState,
     choices: List[str],
-    sink_weights: Optional[Dict[str, float]] = USER_CONFIG_DICT["sink_weights"],
+    sink_weights: Dict[str, float] = USER_CONFIG_DICT["sink_weights"],
 ) -> Optional[str]:
     """
     Returns the next fireable transition from `choices` matching the optimal plan,
