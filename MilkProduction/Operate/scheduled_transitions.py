@@ -1,5 +1,5 @@
 from typing import Optional, Tuple
-from data_structures import (
+from MilkProduction.Schema import (
     ArcType,
     ControlMode,
     FiringError,

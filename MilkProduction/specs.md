@@ -149,20 +149,21 @@ Chaque scénario modifie l'entrée, relance le solveur et compare le coût, le m
 
 ---
 
-## 7. Installation et exécution
+## 🚀 How to Run
 
+#### 1. For Simplex mode (Example for 15 hours)
 ```bash
-# Depuis la racine du dépôt
-pip install gurobipy pandas
-
-# Lancer un exemple en ligne de commande
-python -m modules.blending.solver data/sample_input.json
-
-# Lancer les tests
-pytest modules/blending/tests
+python -m MilkProduction.main --mode simplex --time 15
 ```
 
-> `gurobipy` installé via `pip` fournit une licence d'évaluation limitée en taille. Pour de gros jeux de données, utiliser la licence académique Gurobi.
+Watch the console trace for `[AUTO FIRED]` aging clock jumps and `[SIMPLEX ACTION]` optimal routing decisions.
 
----
+> Note that the simplex goal is to take a certain petri net configuration about capacities and how much each opration costs in terms of units of energy and balance a certain tradeoff to know how much to dispatch
+
+
+# Timed Resource-based Petri Net Example
+
+
+![Alt text](pics/diagram1.svg)
+![Alt text](pics/diagram2.svg)
 

@@ -2,17 +2,14 @@ from typing import Dict, List, Optional
 import numpy as np
 from scipy.optimize import Bounds, LinearConstraint, milp
 
-from data_structures import ArcType, ControlMode, NetState, TimedPetriNet, can_fire
+from MilkProduction.Schema import ArcType, ControlMode, NetState, TimedPetriNet, can_fire
 
-# Economic value (e.g., TND) per unit delivered to final clients
-CLIENT_REWARDS: Dict[str, float] = {
-    "CAFES": 3.5,        # Bottled fresh milk (high margin, requires <3h milk)
-    "GROCERS": 6.0,      # Raib/Yogurt or Solid Cheese
-    "RESTAURANTS": 4.5,  # Raib/Yogurt
-    "BAKERIES": 2.5,     # Valorized whey (by-product recovery)
-}
 
-def solve_optimal_plan(net: TimedPetriNet, state: NetState) -> Dict[str, int]:
+def solve_optimal_plan(
+        net: TimedPetriNet, 
+        state: NetState,
+        client_rewards : dict[str,float]
+) -> Dict[str, int]:
     """
     Uses Mixed-Integer Linear Programming (Simplex + Branch-and-Bound) on the Petri net's
     incidence matrix to find the optimal firing counts for all CONTROLLABLE transitions.
@@ -44,7 +41,7 @@ def solve_optimal_plan(net: TimedPetriNet, state: NetState) -> Dict[str, int]:
     # 3. Objective: Maximize net value of final marking M_final = M0 + C @ sigma
     # Since milp minimizes c @ sigma, we negate the rewards!
     place_weights = np.zeros(num_places, dtype=float)
-    for pid, reward in CLIENT_REWARDS.items():
+    for pid, reward in client_rewards.items():
         if pid in p_idx:
             place_weights[p_idx[pid]] = reward
 
@@ -64,9 +61,10 @@ def solve_optimal_plan(net: TimedPetriNet, state: NetState) -> Dict[str, int]:
     # Rewritten as: -M0 <= C @ sigma <= Capacity - M0
     lower_bound = -M0
     upper_bound = np.array([
-        (net.places[pid].capacity - M0[i]) if net.places[pid].capacity is not None else np.inf
+        max(0.0, net.places[pid].capacity - M0[i]) if net.places[pid].capacity is not None else np.inf
         for i, pid in enumerate(place_ids)
     ], dtype=float)
+
 
     constraints = LinearConstraint(C, lb=lower_bound, ub=upper_bound)
 
@@ -92,12 +90,17 @@ def solve_optimal_plan(net: TimedPetriNet, state: NetState) -> Dict[str, int]:
     return plan
 
 
-def simplex_policy(net: TimedPetriNet, state: NetState, choices: List[str]) -> Optional[str]:
+def simplex_policy(
+        net: TimedPetriNet, 
+        state: NetState, 
+        choices: List[str], 
+        client_rewards : dict[float,str]
+) -> Optional[str]:
     """
     Solves for the globally optimal sequence of controllable firings at the current timestamp
     and returns the next executable transition from `choices`.
     """
-    plan = solve_optimal_plan(net, state)
+    plan = solve_optimal_plan(net, state,client_rewards)
     if not plan:
         return None
 

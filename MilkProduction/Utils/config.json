@@ -1,0 +1,40 @@
+{
+    "simulation_end_time": 150.0,
+    "initial_energy_tokens": 12,
+    "initial_milk_income_tokens": 40,
+    "capacities": {
+        "P1": 50,
+        "P2": 50,
+        "P3": 50,
+        "P4": 100,
+        "P5": 20,
+        "P6": 25,
+        "P7": 16,
+        "P8": 10,
+        "P9": 30,
+        "P10": 20,
+        "ENERGY": 150,
+        "CAFES": 15,
+        "GROCERS": 20,
+        "RESTAURANTS": 15,
+        "BAKERIES": 15
+    },
+    "aging_hours": {
+        "P1_to_P2": 3.0,
+        "P2_to_P3": 3.0,
+        "P3_to_P4": 4.0
+    },
+    "energy_costs": {
+        "bottle": 1,
+        "ferment": 2,
+        "cheese": 6,
+        "whey": 3
+    },
+    "client_rewards" : {
+        "CAFES": 3.5,        
+        "GROCERS": 60.0,     
+        "RESTAURANTS": 4.5,  
+        "BAKERIES": 2.5    
+    }
+    
+}
