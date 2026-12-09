@@ -1,0 +1,14 @@
+{
+  "sources": [
+    {"id": "ferme_A_P1", "available_l": 3000, "cost": 0.95, "fat": 3.8, "protein": 3.3, "age_class": "P1"},
+    {"id": "ferme_B_P1", "available_l": 2500, "cost": 0.85, "fat": 3.4, "protein": 3.1, "age_class": "P1"},
+    {"id": "ferme_C_P2", "available_l": 2000, "cost": 0.80, "fat": 3.6, "protein": 3.2, "age_class": "P2"},
+    {"id": "ferme_A_P3", "available_l": 2500, "cost": 0.60, "fat": 3.7, "protein": 3.2, "age_class": "P3"}
+  ],
+  "products": [
+    {"id": "bouteille", "demand_l": 3000, "fat_min": 3.5, "fat_max": 3.9, "protein_min": 3.2, "allowed_age": ["P1"]},
+    {"id": "raib", "demand_l": 2500, "fat_min": 3.3, "protein_min": 3.1, "allowed_age": ["P1", "P2"]},
+    {"id": "fromage", "demand_l": 3000, "fat_min": 3.5, "allowed_age": ["P2", "P3"]}
+  ],
+  "params": {"shortage_penalty": 5.0}
+}
