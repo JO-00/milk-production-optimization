@@ -1,0 +1,5 @@
+id,available_l,cost,fat,protein,age_class
+ferme_A_P1,3000,0.95,3.8,3.3,P1
+ferme_B_P1,2500,0.85,3.4,3.1,P1
+ferme_C_P2,2000,0.80,3.6,3.2,P2
+ferme_A_P3,2500,0.60,3.7,3.2,P3
