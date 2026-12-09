@@ -49,10 +49,9 @@ Timed Petri Net (NetState)  --->  Available Transitions  --->  Policy Engine (Si
 
 ## 🚀 How to Run
 
+#### 1. For Simplex mode (Example for 15 hours)
 ```bash
-cd MilkProduction
-python main.py
-
+python -m MilkProduction.main --mode simplex --time 15
 ```
 
 Watch the console trace for `[AUTO FIRED]` aging clock jumps and `[SIMPLEX ACTION]` optimal routing decisions.
