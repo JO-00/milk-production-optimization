@@ -1,0 +1,10 @@
+{
+    "litres_par_jeton": 1000,
+    "kwh_froid_par_litre": 0.02,
+    "seuils_fraicheur_h": {
+        "P1": 3.0,
+        "P2": 6.0,
+        "P3": 10.0
+    },
+    "lire_seuils_du_module_production": true
+}
