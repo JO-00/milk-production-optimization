@@ -1,0 +1,60 @@
+x-python: &python
+  build:
+    context: .
+    dockerfile: docker/python.Dockerfile
+  image: ro-python
+  volumes:
+    - ./:/app
+  restart: unless-stopped
+
+services:
+  collecte:            
+    <<: *python
+    working_dir: "/app/optimisation du collecte du lait"
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    ports: ["8001:8000"]
+
+  blending:            
+    <<: *python
+    working_dir: /app
+    command: uvicorn blending.api:app --host 0.0.0.0 --port 8000 --reload
+    ports: ["8002:8000"]
+
+  production:          
+    <<: *python
+    working_dir: /app
+    command: uvicorn MilkProduction.API.app:app --host 0.0.0.0 --port 8000 --reload
+    ports: ["8003:8000"]
+
+  pollution:           
+    <<: *python
+    working_dir: /app
+    command: uvicorn Pollution.API.app:app --host 0.0.0.0 --port 8000 --reload
+    ports: ["8004:8000"]
+
+  energy:             
+    <<: *python
+    working_dir: /app
+    command: uvicorn energy.api:app --host 0.0.0.0 --port 8000 --reload
+    ports: ["8005:8000"]
+
+  
+  workforce:   
+    <<: *python
+    working_dir: /app
+    environment:
+      PYTHONPATH: /app
+    command: >
+      streamlit run StaffHandling/app.py
+      --server.port 8501 --server.address 0.0.0.0
+      --server.baseUrlPath workforce --server.headless true
+      --server.enableCORS false --server.enableXsrfProtection false
+    ports: ["8501:8501"]
+
+  frontend:                 
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile.prod
+    ports: ["8080:80"]
+    depends_on: [collecte, blending, production, pollution, energy]
+    restart: unless-stopped

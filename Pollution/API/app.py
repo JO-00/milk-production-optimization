@@ -85,6 +85,30 @@ def health() -> dict:
     return {"status": "ok"}
 
 
+# Ajouté à l'intégration : structure du réseau pour dessiner le graphe dans le front
+# (même format que GET /simulations/{id}/topology du module MilkProduction).
+@app.get("/sim/topology")
+def get_topology(config_path: Optional[str] = None) -> dict:
+    cfg = _resolve_config(config=None, config_path=config_path)
+    net, _ = build_net_and_state(cfg)
+    return {
+        "places": [
+            {"id": pid, "name": p.label or pid, "capacity": p.capacity,
+             "is_energy": p.is_energy, "is_sink": p.is_sink}
+            for pid, p in net.places.items()
+        ],
+        "transitions": [
+            {"id": tid, "name": t.label or tid, "control": "CONTROLLABLE",
+             "energy_cost": t.energy_cost}
+            for tid, t in net.transitions.items()
+        ],
+        "arcs": [
+            {"source": a.source_id, "target": a.target_id, "weight": a.weight, "type": a.kind.value}
+            for a in net.arcs
+        ],
+    }
+
+
 @app.post("/sim/init")
 def init_simulation(req: Optional[InitRequest] = None) -> dict:
     cfg = _resolve_config(
