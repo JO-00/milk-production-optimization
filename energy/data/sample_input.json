@@ -1,0 +1,158 @@
+{
+  "hours": [
+    {
+      "hour": 0,
+      "solar_kwh": 0.0,
+      "demand_kwh": 40,
+      "grid_price": 0.18
+    },
+    {
+      "hour": 1,
+      "solar_kwh": 0.0,
+      "demand_kwh": 40,
+      "grid_price": 0.18
+    },
+    {
+      "hour": 2,
+      "solar_kwh": 0.0,
+      "demand_kwh": 40,
+      "grid_price": 0.18
+    },
+    {
+      "hour": 3,
+      "solar_kwh": 0.0,
+      "demand_kwh": 40,
+      "grid_price": 0.18
+    },
+    {
+      "hour": 4,
+      "solar_kwh": 0.0,
+      "demand_kwh": 40,
+      "grid_price": 0.18
+    },
+    {
+      "hour": 5,
+      "solar_kwh": 0.0,
+      "demand_kwh": 40,
+      "grid_price": 0.18
+    },
+    {
+      "hour": 6,
+      "solar_kwh": 0,
+      "demand_kwh": 70,
+      "grid_price": 0.27
+    },
+    {
+      "hour": 7,
+      "solar_kwh": 26.3,
+      "demand_kwh": 70,
+      "grid_price": 0.27
+    },
+    {
+      "hour": 8,
+      "solar_kwh": 51.1,
+      "demand_kwh": 70,
+      "grid_price": 0.27
+    },
+    {
+      "hour": 9,
+      "solar_kwh": 72.9,
+      "demand_kwh": 70,
+      "grid_price": 0.27
+    },
+    {
+      "hour": 10,
+      "solar_kwh": 90.5,
+      "demand_kwh": 70,
+      "grid_price": 0.27
+    },
+    {
+      "hour": 11,
+      "solar_kwh": 102.9,
+      "demand_kwh": 70,
+      "grid_price": 0.27
+    },
+    {
+      "hour": 12,
+      "solar_kwh": 109.2,
+      "demand_kwh": 70,
+      "grid_price": 0.27
+    },
+    {
+      "hour": 13,
+      "solar_kwh": 109.2,
+      "demand_kwh": 70,
+      "grid_price": 0.27
+    },
+    {
+      "hour": 14,
+      "solar_kwh": 102.9,
+      "demand_kwh": 55,
+      "grid_price": 0.27
+    },
+    {
+      "hour": 15,
+      "solar_kwh": 90.5,
+      "demand_kwh": 55,
+      "grid_price": 0.27
+    },
+    {
+      "hour": 16,
+      "solar_kwh": 72.9,
+      "demand_kwh": 55,
+      "grid_price": 0.27
+    },
+    {
+      "hour": 17,
+      "solar_kwh": 51.1,
+      "demand_kwh": 55,
+      "grid_price": 0.45
+    },
+    {
+      "hour": 18,
+      "solar_kwh": 26.3,
+      "demand_kwh": 55,
+      "grid_price": 0.45
+    },
+    {
+      "hour": 19,
+      "solar_kwh": 0,
+      "demand_kwh": 55,
+      "grid_price": 0.45
+    },
+    {
+      "hour": 20,
+      "solar_kwh": 0.0,
+      "demand_kwh": 55,
+      "grid_price": 0.45
+    },
+    {
+      "hour": 21,
+      "solar_kwh": 0.0,
+      "demand_kwh": 55,
+      "grid_price": 0.27
+    },
+    {
+      "hour": 22,
+      "solar_kwh": 0.0,
+      "demand_kwh": 40,
+      "grid_price": 0.18
+    },
+    {
+      "hour": 23,
+      "solar_kwh": 0.0,
+      "demand_kwh": 40,
+      "grid_price": 0.18
+    }
+  ],
+  "battery": {
+    "capacity_kwh": 200,
+    "max_rate_kwh": 50,
+    "efficiency": 0.95,
+    "initial_kwh": 50
+  },
+  "params": {
+    "grid_max_kwh": 120,
+    "shortage_penalty": 10.0
+  }
+}

@@ -304,3 +304,34 @@ def load_input(*files: FileSource, shortage_penalty: float | None = None) -> Ble
         "Formats acceptés : un fichier .json, un fichier .xlsx, "
         "ou deux fichiers .csv (sources puis products)."
     )
+
+# Ajouté à l'intégration : api.py (route POST /blending/upload) importe cette
+# fonction, mais elle n'existait pas, ce qui empêchait l'API de démarrer.
+def load_uploaded(contents: dict[str, bytes],
+                  shortage_penalty: float | None = None) -> BlendingInput:
+    """Convertit des fichiers téléversés {nom: octets} en `BlendingInput`.
+
+    - un fichier .json, ou un fichier .xlsx
+    - deux fichiers .csv : le nom contient « source » pour les sources et
+      « product » / « produit » pour les produits (sinon : 1er = sources).
+    """
+    from io import BytesIO
+
+    items = list(contents.items())
+    suffixes = [Path(name).suffix.lower() for name, _ in items]
+
+    if len(items) == 1 and suffixes[0] == ".json":
+        return load_json(BytesIO(items[0][1]), shortage_penalty)
+    if len(items) == 1 and suffixes[0] in (".xlsx", ".xlsm", ".xls"):
+        return load_excel(BytesIO(items[0][1]), shortage_penalty)
+    if len(items) == 2 and all(s in (".csv", ".txt") for s in suffixes):
+        def is_product(name: str) -> bool:
+            n = name.lower()
+            return "product" in n or "produit" in n
+        if is_product(items[0][0]) and not is_product(items[1][0]):
+            items.reverse()
+        return load_csv(BytesIO(items[0][1]), BytesIO(items[1][1]), shortage_penalty)
+    raise DataLoadError(
+        "Formats acceptés : un fichier .json, un fichier .xlsx, "
+        "ou deux fichiers .csv (sources puis products)."
+    )
