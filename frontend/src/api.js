@@ -5,6 +5,7 @@
 
 export const SERVICES = {
   collecte:   { label: 'Collecte',   base: '/api/collecte' },
+  fraicheur:  { label: 'Collecte fraîcheur', base: '/api/fraicheur' },
   blending:   { label: 'Mélange',    base: '/api/blending' },
   production: { label: 'Production', base: '/api/production' },
   pollution:  { label: 'Pollution',  base: '/api/pollution' },
