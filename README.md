@@ -5,6 +5,7 @@ Une seule application : **un front React**, **un Nginx** qui sert de passerelle,
 ```
 Navigateur → Nginx :8080 ─┬─ /                → front React
                           ├─ /api/collecte/   → collecte   (CVRP)
+                          ├─ /api/fraicheur/  → collecte fraîcheur (PLM + horizon glissant)
                           ├─ /api/blending/   → mélange    (PL)
                           ├─ /api/production/ → production (Petri temporisé + simplexe)
                           ├─ /api/pollution/  → pollution  (Petri + MILP)
@@ -23,6 +24,7 @@ Côté front, on écrit donc exactement le chemin de la doc Swagger du service :
 ```
 milk-production-optimization/
 ├── optimisation du collecte du lait/   # collecte   → uvicorn main:app (dans ce dossier)
+├── collecte_fraicheur/                # collecte fraîcheur → uvicorn collecte_fraicheur.api:app
 ├── blending/                          # mélange    → uvicorn blending.api:app
 ├── MilkProduction/                    # production → uvicorn MilkProduction.API.app:app
 ├── Pollution/                         # pollution  → uvicorn Pollution.API.app:app
@@ -56,6 +58,7 @@ docker compose up --build
 - Application : **http://localhost:8080**
 - Swagger de chaque service, pour tester directement :
   - collecte : http://localhost:8001/docs
+  - collecte fraîcheur : http://localhost:8006/docs
   - mélange : http://localhost:8002/docs
   - production : http://localhost:8003/docs
   - pollution : http://localhost:8004/docs
@@ -96,6 +99,7 @@ Toutes les pages sont branchées sur les vraies API et ont été testées avec l
 |---|---|---|
 | Vue d'ensemble | `src/pages/Overview.jsx` | Chaîne du lait, état en ligne / hors ligne de chaque service |
 | Collecte | `src/pages/Collecte.jsx` | Fermes, Q et K modifiables ; carte avec les tournées en couleur ; tableau des tournées |
+| Collecte fraîcheur | `src/pages/CollecteFraicheur.jsx` | Autre approche de la collecte : plan optimal, journée simulée, scénarios (voir `collecte_fraicheur/README.md`) |
 | Mélange | `src/pages/Melange.jsx` | Données modifiables + import de fichiers ; affectation, qualité, manque, prix duaux, scénarios |
 | Production | `src/pages/Production.jsx` | **Graphe du réseau de Petri animé** ; 3 modes ; décisions en cliquant sur le graphe ou sur les boutons ; rejeu de la simulation du simplexe |
 | Pollution | `src/pages/Pollution.jsx` | **Graphe du réseau** ; tir manuel ; plan optimal (badges ×n sur le graphe) ; pilote automatique rejoué étape par étape |

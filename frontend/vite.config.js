@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 
 // En dev (npm run dev), Vite joue le rôle de Nginx : même règle
 // /api/<service>/X -> http://localhost:<port>/X  (ports de docker-compose)
-const services = { collecte: 8001, blending: 8002, production: 8003, pollution: 8004, energy: 8005 }
+const services = { collecte: 8001, blending: 8002, production: 8003, pollution: 8004, energy: 8005, fraicheur: 8006 }
 
 const proxy = Object.fromEntries(
   Object.entries(services).map(([name, port]) => [

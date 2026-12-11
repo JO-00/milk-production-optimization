@@ -14,6 +14,12 @@ services:
     command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
     ports: ["8001:8000"]
 
+  fraicheur:
+    <<: *python
+    working_dir: /app
+    command: uvicorn collecte_fraicheur.api:app --host 0.0.0.0 --port 8000 --reload
+    ports: ["8006:8000"]
+
   blending:            
     <<: *python
     working_dir: /app
@@ -56,5 +62,5 @@ services:
       context: .
       dockerfile: frontend/Dockerfile.prod
     ports: ["8080:80"]
-    depends_on: [collecte, blending, production, pollution, energy]
+    depends_on: [collecte, fraicheur, blending, production, pollution, energy]
     restart: unless-stopped
