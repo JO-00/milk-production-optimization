@@ -6,9 +6,12 @@ Exemple :
 from __future__ import annotations
 
 import json
+import os
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from typing import Literal, Optional
 
+import gurobipy as gp
 from pydantic import BaseModel, Field
 
 from .schema import CollectionInput, CollectionOutput
@@ -96,29 +99,56 @@ def compare(base: CollectionInput, scenarios: Optional[list[Scenario]] = None,
     if time_limit is not None:
         base.solver.time_limit = time_limit
     base_out = solve(base)
-    outs = []
-    for sc in scenarios:
+    workers = max(1, min(len(scenarios), os.cpu_count() or 1))
+
+    def run(job):
+        data, hint, more, limit = job
+        if limit is not None:
+            data = data.model_copy(deep=True)
+            data.solver.time_limit = limit
+        env = gp.Env(params={"OutputFlag": 0})
         try:
-            data = apply_scenario(base, sc)
+            return solve(data, hint, more, env=env, threads=1)
+        finally:
+            env.dispose()
+
+    def in_parallel(jobs):
+        # Scénarios indépendants : résolus en parallèle, un thread chacun
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            return list(pool.map(run, jobs))
+
+    datas, errors = {}, {}
+    for k, sc in enumerate(scenarios):
+        try:
+            datas[k] = apply_scenario(base, sc)
         except ValueError as e:
-            outs.append((sc, None, str(e)))
-            continue
-        # Pas de warm start si l'objectif change (l'approche distance ignore la fraîcheur)
-        same_obj = sc.objective in (None, base.solver.objective)
-        outs.append((sc, solve(data, hint_from(base_out) if same_obj else None), None))
-    # Deuxième passe sur le cas de base
-    candidates = [hint_from(o) for sc, o, _ in outs
-                  if o is not None and o.routes and sc.objective in (None, base.solver.objective) and not sc.closed_farms]
+            errors[k] = str(e)
+    # Pas de warm start si l'objectif change (l'approche distance ignore la fraîcheur)
+    same = {k: scenarios[k].objective in (None, base.solver.objective) and not scenarios[k].closed_farms
+            for k in datas}
+    keys = list(datas)
+    outs = dict(zip(keys, in_parallel([(datas[k], hint_from(base_out) if same[k] else None, None, None)
+                                       for k in keys])))
+
+    # Deuxième passe sur le cas de base, avec les tournées des scénarios comme points de départ ;
+    # s'il s'améliore, les scénarios repartent brièvement de ses nouvelles tournées.
+    candidates = [hint_from(outs[k]) for k in keys if same[k] and outs[k].routes]
     if base_out.routes and candidates:
         better = solve(base, hint_from(base_out), candidates)
-        if better.kpis is not None and better.kpis.profit > base_out.kpis.profit:
+        if better.kpis is not None and better.kpis.profit > base_out.kpis.profit + 1e-6:
             base_out = better
+            again = [k for k in keys if same[k]]
+            redo = in_parallel([(datas[k], hint_from(base_out), [hint_from(outs[k])], 2.0) for k in again])
+            for k, o in zip(again, redo):
+                if o.kpis is not None and (outs[k].kpis is None or o.kpis.profit > outs[k].kpis.profit):
+                    outs[k] = o
+
     results = [_summary("base", "Cas de base", base_out, None)]
-    for sc, o, err in outs:
-        if o is None:
-            results.append({"name": sc.name, "description": sc.description, "status": "error", "message": err})
+    for k, sc in enumerate(scenarios):
+        if k in errors:
+            results.append({"name": sc.name, "description": sc.description, "status": "error", "message": errors[k]})
         else:
-            results.append(_summary(sc.name, sc.description, o, base_out))
+            results.append(_summary(sc.name, sc.description, outs[k], base_out))
     return {"base": base_out.model_dump(), "comparison": results}
 
 
