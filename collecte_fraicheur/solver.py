@@ -20,6 +20,22 @@ from .model import END, FarmTodo, Start, build_model, set_limits, static_starts,
 from .schema import HUB_ID, CollectionInput, CollectionOutput, Route, Stop, format_hour
 
 
+STALL_WORK = 2.5   # arrêt si la meilleure solution n'a pas progressé depuis ce travail (≈ s)
+THREADS = 2        # nombre fixe : même résultat sur toutes les machines (PC 12 cœurs : 12 s contre 21 s en auto)
+
+
+def _stop_when_stalled(stall: float):
+    def cb(model, where):
+        if where != GRB.Callback.MIP or model.cbGet(GRB.Callback.MIP_SOLCNT) == 0:
+            return
+        best, work = model.cbGet(GRB.Callback.MIP_OBJBST), model.cbGet(GRB.Callback.WORK)
+        if model._best is None or abs(best - model._best) > 1e-6 * max(1.0, abs(best)):
+            model._best, model._since = best, work
+        elif work - model._since > stall:
+            model.terminate()
+    return cb
+
+
 @dataclass
 class Plan:
     status: str                       # optimal | feasible | infeasible | error
@@ -33,13 +49,18 @@ class Plan:
 
 def optimise(inp: CollectionInput, g: RoadGraph, starts: list[Start], todo: dict[str, FarmTodo],
              factor: float, objective: str | None = None, time_limit: float | None = None,
-             hint: list | None = None, more_hints: list | None = None) -> Plan:
+             hint: list | None = None, more_hints: list | None = None,
+             stall: float | None = STALL_WORK, env=None, threads: int | None = None) -> Plan:
     """Résout le modèle pour un instantané (départs des camions, fermes restantes).
     hint, more_hints : tournées [(départ, [fermes ou 'HUB'])] utilisées comme solutions de départ."""
     try:
-        m, v, data = build_model(inp, g, starts, todo, factor, objective)
+        m, v, data = build_model(inp, g, starts, todo, factor, objective, env=env)
+        m.Params.Threads = threads or THREADS
         if time_limit is not None:
             set_limits(m, time_limit)
+        if m.IsMultiObj:
+            # approche distance : le kilométrage minimal est atteint très vite (mesuré : 2 unités)
+            set_limits(m, min(3.0, time_limit if time_limit is not None else inp.solver.time_limit))
         starts_list = [h for h in ([hint] if hint else []) + list(more_hints or []) if h]
         if len(starts_list) == 1:
             _set_start(v["x"], data["reloads"], starts_list[0])
@@ -52,7 +73,11 @@ def optimise(inp: CollectionInput, g: RoadGraph, starts: list[Start], todo: dict
         size = {"variables": m.NumVars, "constraints": m.NumConstrs, "arcs": len(data["arcs"]),
                 "farms": len(todo), "factor": round(factor, 3)}
         t0 = time.perf_counter()
-        m.optimize()
+        if stall and not m.IsMultiObj:
+            m._best, m._since = None, 0.0
+            m.optimize(_stop_when_stalled(stall))
+        else:
+            m.optimize()
         dt = round(time.perf_counter() - t0, 3)
     except gp.GurobiError as e:
         if e.errno == 10010:
@@ -77,7 +102,7 @@ def optimise(inp: CollectionInput, g: RoadGraph, starts: list[Start], todo: dict
         for first in nxt.get(s.key, []):
             seq, k = [], first
             while k != END:
-                seq.append(HUB_ID if k in data["reloads"] else k)   # passage au hub = marqueur HUB
+                seq.append(HUB_ID if k in data["reloads"] else k)
                 k = nxt[k][0]
             routes.append((s.key, seq))
 
@@ -85,7 +110,7 @@ def optimise(inp: CollectionInput, g: RoadGraph, starts: list[Start], todo: dict
     gap = None
     if m.IsMIP and not m.IsMultiObj:
         gap = round(m.MIPGap, 4) if m.MIPGap < 1e9 else None
-    return Plan(status, "" if status == "optimal" else "Arrêt à la limite de temps : meilleure solution trouvée.",
+    return Plan(status, "" if status == "optimal" else "Meilleure solution trouvée (arrêt sans amélioration ou limite de calcul).",
                 routes, round(m.ObjVal, 2), gap, dt, size)
 
 
@@ -146,11 +171,12 @@ def hint_from(out: CollectionOutput) -> list:
     return [("S0", r.path[1:-1]) for r in out.routes]
 
 
-def solve(inp: CollectionInput, hint: list | None = None, more_hints: list | None = None) -> CollectionOutput:
+def solve(inp: CollectionInput, hint: list | None = None, more_hints: list | None = None,
+          env=None, threads: int | None = None) -> CollectionOutput:
     g = build_graph(inp)
     starts, todo = static_starts(inp), static_todo(inp)
     factor = inp.road.planning_factor(inp.hub.open_time, inp.hub.close_time)
-    plan = optimise(inp, g, starts, todo, factor, hint=hint, more_hints=more_hints)
+    plan = optimise(inp, g, starts, todo, factor, hint=hint, more_hints=more_hints, env=env, threads=threads)
     if plan.status in ("infeasible", "error"):
         return CollectionOutput(status=plan.status, message=plan.message, solve_time_s=plan.solve_time_s,
                                 model_size=plan.size)

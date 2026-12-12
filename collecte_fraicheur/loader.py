@@ -131,7 +131,7 @@ def _with_base(farms: list[dict], base: Optional[CollectionInput], params: Optio
 def load_csv(src: FileSource, base: Optional[CollectionInput] = None) -> CollectionInput:
     try:
         df = pd.read_csv(src, sep=None, engine="python", encoding="utf-8-sig")
-    except Exception as e:  # noqa: BLE001  (pandas lève des exceptions variées)
+    except Exception as e:  # pandas lève des exceptions variées
         raise DataLoadError(f"CSV illisible : {e}") from e
     return _with_base(farms_from_frame(df), base)
 
@@ -139,7 +139,7 @@ def load_csv(src: FileSource, base: Optional[CollectionInput] = None) -> Collect
 def load_excel(src: FileSource, base: Optional[CollectionInput] = None) -> CollectionInput:
     try:
         sheets = pd.read_excel(src, sheet_name=None)
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         raise DataLoadError(f"Classeur Excel illisible : {e}") from e
     by_name = {_norm(n): df for n, df in sheets.items()}
     farms_df = next((by_name[n] for n in FARM_SHEETS if n in by_name), None)

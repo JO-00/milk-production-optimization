@@ -21,7 +21,7 @@ from .economics import Delivery, Ledger, summarize
 from .graph import build_graph
 from .model import FarmTodo, Start
 from .schema import HUB_ID, CollectionInput, format_hour
-from .solver import optimise
+from .solver import STALL_WORK, optimise
 
 
 class Disruption(BaseModel):
@@ -71,8 +71,8 @@ class Truck:
 class DayEngine:
     def __init__(self, inp: CollectionInput, mode: str = "simplex", policy: str = "reoptimisation",
                  disruptions: Optional[list[Disruption]] = None, noise: float = 0.10, seed: int = 7,
-                 replan_threshold_min: float = 10.0, first_time_limit: float = 10.0,
-                 replan_time_limit: float = 3.0, morning_plan: Optional[dict] = None) -> None:
+                 replan_threshold_min: float = 10.0, first_time_limit: float = 6.0,
+                 replan_time_limit: float = 2.0, morning_plan: Optional[dict] = None) -> None:
         self.inp = inp
         self.g = build_graph(inp)
         self.mode, self.policy = mode, policy
@@ -199,7 +199,6 @@ class DayEngine:
     def get_snapshot(self) -> dict[str, Any]:
         choices = []
         if self.awaiting_user and not self.is_finished:
-            # Un camion à la fois (le premier libre)
             free = [k for k in self._free() if self._options(k)]
             if free:
                 k = free[0]
@@ -292,13 +291,13 @@ class DayEngine:
             if k.status == "idle" and k.node == HUB_ID:
                 if left_trips >= 1:
                     gs = hub_group(self.now, 0.0 if k.used else fl.fixed_cost, left_trips - 1, k)
-                    hint.append((gs.key, [s for s in k.plan]))
+                    hint.append((gs.key, list(k.plan)))
                 continue
             if k.status in ("travelling", "unloading") and (k.dest == HUB_ID or k.status == "unloading"):
                 end = (k.expected if k.status == "travelling" else self.now) + inp.hub.unload_min / 60
                 if left_trips - 1 >= 1:
                     gs = hub_group(max(self.now, end), 0.0, left_trips - 2, k)
-                    hint.append((gs.key, [s for s in k.plan]))
+                    hint.append((gs.key, list(k.plan)))
                 continue
             # camion en tournée : il repartira de sa ferme actuelle ou de sa destination
             onboard = [(f, l, r) for (f, l, r, _) in k.onboard]
@@ -323,7 +322,7 @@ class DayEngine:
             s = Start(key=f"T{k.id}", node=node, time=time, load=load, onboard=onboard, fixed_cost=0.0,
                       count=1, trucks=[k.id], reloads=max(0, left_trips - 1))
             starts.append(s)
-            hint.append((s.key, [x for x in k.plan]))
+            hint.append((s.key, list(k.plan)))
         starts += list(groups.values())
         for s in starts:
             owner[s.key] = list(s.trucks)
@@ -347,14 +346,15 @@ class DayEngine:
             self.replan_reason = ""
             return ev
         plan = optimise(inp, self.g, starts, todo, self.forecast_factor(self.now),
-                        time_limit=self.first_tl if first else self.replan_tl, hint=None if first else hint)
+                        time_limit=self.first_tl if first else self.replan_tl, hint=None if first else hint,
+                        stall=STALL_WORK if first else 1.0)
         self.solve_time += plan.solve_time_s
         self.replans += 1
         self.has_plan, self.need_replan = True, False
         check = {}
         if plan.status in ("optimal", "feasible"):
             new = {k.id: [] for k in self.trucks.values()}
-            used = {key: 0 for key in owner}
+            used = dict.fromkeys(owner, 0)
             for key, seq in plan.routes:
                 trucks = owner.get(key, [])
                 if used[key] < len(trucks):
@@ -485,7 +485,7 @@ class DayEngine:
             late = k.expected is not None and abs(self.now - k.expected) > self.threshold
             k.node, k.dest = k.dest, None
             if k.node == HUB_ID:
-                for (fid, litres, ready, pickup) in k.onboard:
+                for fid, litres, _, pickup in k.onboard:
                     self.ledger.deliveries.append(Delivery(fid, litres, k.id, pickup, self.now))
                 summary = ", ".join(f"{fid} {fr.classify(self.now - ready)}" for fid, _, ready, _ in k.onboard)
                 unloaded = k.load
@@ -535,7 +535,7 @@ class DayEngine:
     def _finish(self, events: list) -> None:
         led = self.ledger
         for k in self.trucks.values():
-            for (fid, litres, ready, pickup) in k.onboard:      # jamais arrivé avant la fermeture
+            for fid, litres, _, pickup in k.onboard:      # jamais arrivé avant la fermeture
                 led.deliveries.append(Delivery(fid, litres, k.id, pickup, None))
             if k.status == "servicing" and k.node in self.farms and self.farms[k.node]["status"] == "collecting":
                 f = self.farms[k.node]

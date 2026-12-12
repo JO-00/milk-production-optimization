@@ -12,7 +12,7 @@ class RoadGraph:
     inp: CollectionInput
     pos: dict[str, tuple[float, float]] = field(default_factory=dict)
     km: dict[tuple[str, str], float] = field(default_factory=dict)
-    farm_arcs: set[tuple[str, str]] = field(default_factory=set)   # arcs ferme -> ferme autorisés
+    farm_arcs: set[tuple[str, str]] = field(default_factory=set)
 
     @property
     def farms(self) -> list[str]:
