@@ -25,7 +25,42 @@ const parseHour = (s) => {
 const fmt = (n, d = 0) => Number(n ?? 0).toLocaleString('fr', { maximumFractionDigits: d })
 const pct = (x) => `${Math.round(100 * (x ?? 0))} %`
 
-// Carte
+// Le serveur ne renvoie pas d'avancement : la barre suit la durée du dernier calcul du même type.
+const DEFAULT_S = { plan: 12, 'day-simplex': 30, compare: 40, scenarios: 40 }
+const expected = (kind) => {
+  try { return Number(localStorage.getItem(`fraicheur.${kind}`)) || DEFAULT_S[kind] || 5 } catch { return DEFAULT_S[kind] || 5 }
+}
+async function timed(kind, fn) {
+  const t0 = Date.now()
+  const r = await fn()
+  try { localStorage.setItem(`fraicheur.${kind}`, String((Date.now() - t0) / 1000)) } catch { /* stockage indisponible */ }
+  return r
+}
+
+function Progress({ kind, label }) {
+  const [t, setT] = useState(0)
+  useEffect(() => {
+    const t0 = Date.now()
+    const id = setInterval(() => setT((Date.now() - t0) / 1000), 250)
+    return () => clearInterval(id)
+  }, [])
+  const T = expected(kind)
+  // linéaire jusqu'à 90 % à la durée attendue, puis approche lente de 99 % si le calcul dure plus
+  const p = t < T ? 0.9 * t / T : 0.9 + 0.09 * (1 - Math.exp(-(t - T) / T))
+  const left = Math.ceil(T - t)
+  return (
+    <div style={{ margin: '12px 0' }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(100 * p)}>
+      <div className="row" style={{ justifyContent: 'space-between', fontSize: 13 }}>
+        <span>{label}…</span>
+        <span className="muted">{Math.floor(t)} s · {left > 0 ? `encore ≈ ${left} s` : 'presque fini'}</span>
+      </div>
+      <div style={{ height: 8, borderRadius: 4, background: 'var(--border)', overflow: 'hidden', marginTop: 6 }}>
+        <div style={{ width: `${100 * p}%`, height: '100%', background: 'var(--accent)', transition: 'width .25s linear' }} />
+      </div>
+    </div>
+  )
+}
+
 function MapView({ nodes, edges = [], routes = [], farmStyle, trucks = [], plans = [] }) {
   if (!nodes?.length) return null
   const pts = Object.fromEntries(nodes.map((n) => [n.id, n]))
@@ -87,7 +122,6 @@ function Legend({ items }) {
   )
 }
 
-// Données d'entrée
 function InputEditor({ input, setInput }) {
   const set = (sec, key, conv = Number) => (e) =>
     setInput({ ...input, [sec]: { ...input[sec], [key]: e.target.value === '' ? null : conv(e.target.value) } })
@@ -161,11 +195,10 @@ function InputEditor({ input, setInput }) {
   )
 }
 
-// Onglet plan optimal
 function PlanTab({ input }) {
   const [out, setOut] = useState(null)
   const { loading, error, run } = useApi()
-  const solve = () => run(async () => setOut(await call('fraicheur', '/fraicheur/solve', { method: 'POST', body: input })))
+  const solve = () => run(() => timed('plan', async () => setOut(await call('fraicheur', '/fraicheur/solve', { method: 'POST', body: input }))))
   useEffect(() => setOut(null), [input])
 
   const nodes = [{ id: 'HUB', x: input.hub.x, y: input.hub.y, kind: 'hub' }, ...input.farms.map((f) => ({ ...f, kind: 'farm' }))]
@@ -186,6 +219,7 @@ function PlanTab({ input }) {
     <>
       <Card title="Plan optimal de la journée" actions={<button className="primary" onClick={solve} disabled={loading}>{loading ? 'Calcul…' : 'Calculer le plan'}</button>}>
         <ErrorBox error={error} />
+        {loading && <Progress kind="plan" label="Recherche des meilleures tournées" />}
         {out && out.status !== 'optimal' && out.status !== 'feasible' && <div className="error">⚠ {out.message}</div>}
         <div className="grid grid-2">
           <div>
@@ -282,7 +316,6 @@ function IntegrationCard({ integ }) {
   )
 }
 
-// Onglet journée simulée
 function eventText(e) {
   switch (e.type) {
     case 'CLOCK_JUMP': return `⏱ ${hhmm(e.from_time)} → ${hhmm(e.to_time)}`
@@ -315,6 +348,8 @@ function DayTab({ input }) {
   const [log, setLog] = useState([])
   const [cmp, setCmp] = useState(null)
   const { loading, error, run } = useApi()
+  const [task, setTask] = useState(null)
+  const track = (kind, label, fn) => { setTask({ kind, label }); return run(() => timed(kind, fn)) }
   const replay = useReplay()
 
   useEffect(() => {
@@ -331,15 +366,15 @@ function DayTab({ input }) {
     setLog((l) => (append ? [...l, ...r.events] : r.events))
     replay.play(toFrames(r.events))
   }
-  const start = () => run(async () => {
+  const start = () => track(`day-${form.mode}`, form.mode === 'simplex' ? 'Journée simulée : plan du matin puis ré-optimisations' : 'Préparation de la journée', async () => {
     replay.reset()
     setCmp(null)
     const r = await call('fraicheur', '/fraicheur/simulations', { method: 'POST', body: { ...form, input, disruptions } })
     setTopo(await call('fraicheur', `/fraicheur/simulations/${r.session_id}/topology`))
     receive(r, false)
   })
-  const step = (action) => run(async () => receive(await call('fraicheur', `/fraicheur/simulations/${sim.session_id}/step`, { method: 'POST', body: { action } }), true))
-  const compare = () => run(async () => setCmp(await call('fraicheur', '/fraicheur/simulations/compare', { method: 'POST', body: { input, disruptions, noise: form.noise, seed: form.seed } })))
+  const step = (action) => track('step', 'Calcul de la décision', async () => receive(await call('fraicheur', `/fraicheur/simulations/${sim.session_id}/step`, { method: 'POST', body: { action } }), true))
+  const compare = () => track('compare', 'Trois journées simulées : classique, plan fixe, ré-optimisation', async () => setCmp(await call('fraicheur', '/fraicheur/simulations/compare', { method: 'POST', body: { input, disruptions, noise: form.noise, seed: form.seed } })))
 
   const st = sim?.state
   const shown = replay.playing && replay.frame ? replay.frame : (st ? { snap: st, time: st.global_time } : null)
@@ -393,7 +428,7 @@ function DayTab({ input }) {
           ))}
         </div>
         <ErrorBox error={error} />
-        {loading && <p className="muted">Calcul en cours (jusqu'à une minute)…</p>}
+        {loading && task && <Progress {...task} />}
       </Card>
 
       {cmp && (
@@ -489,15 +524,15 @@ function DayTab({ input }) {
   )
 }
 
-// Onglet scénarios
 function ScenariosTab({ input }) {
   const [res, setRes] = useState(null)
   const { loading, error, run } = useApi()
-  const go = () => run(async () => setRes(await call('fraicheur', '/fraicheur/scenarios', { method: 'POST', body: { base: input, time_limit: 5 } })))
+  const go = () => run(() => timed('scenarios', async () => setRes(await call('fraicheur', '/fraicheur/scenarios', { method: 'POST', body: { base: input, time_limit: 5 } }))))
   const rows = res?.comparison || []
   return (
-    <Card title="Scénarios" actions={<button className="primary" onClick={go} disabled={loading}>{loading ? 'Calcul (≈ 1 min)…' : 'Comparer les scénarios'}</button>}>
+    <Card title="Scénarios" actions={<button className="primary" onClick={go} disabled={loading}>{loading ? 'Calcul…' : 'Comparer les scénarios'}</button>}>
       <ErrorBox error={error} />
+      {loading && <Progress kind="scenarios" label="Cas de base, puis les scénarios en parallèle" />}
       <p className="muted">Chaque scénario modifie les données et relance le solveur avec la même limite de calcul, en partant du plan de base.</p>
       {rows.length > 0 && (
         <div className="grid grid-2" style={{ marginTop: 12 }}>
@@ -528,7 +563,6 @@ function ScenariosTab({ input }) {
   )
 }
 
-// Page
 export default function CollecteFraicheur() {
   const [input, setInput] = useState(null)
   const [tab, setTab] = useState('plan')
