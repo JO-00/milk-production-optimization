@@ -103,8 +103,12 @@ hub, partagée par toutes les fermes d'une tournée ; (7) classe de fraîcheur ;
 
 - Grands M calculés contrainte par contrainte et coupe (8) : sur le prototype à 30 fermes, la coupe seule a
   fait passer l'écart d'optimalité de 80 % à 2 % en 20 s.
-- Limite de calcul en unités de travail Gurobi (`WorkLimit`) : mêmes données, même machine, même résultat.
+- Limite de calcul en unités de travail Gurobi (`WorkLimit`) et nombre de threads fixé (2, un par scénario
+  en parallèle) : mêmes données, même résultat sur toutes les machines, seule la durée change.
   `MIPFocus = 1` a donné la meilleure solution sur tous les scénarios testés.
+- Arrêt anticipé : un calcul s'arrête quand la meilleure solution n'a pas progressé depuis 2,5 unités de
+  travail. Sur l'exemple, la solution finale arrive après 1,2 unité sur 20 : le plan passe de 30 s à 6 s
+  pour le même résultat. Les scénarios, indépendants, sont résolus en parallèle.
 - Objectif `distance` (approche classique, pour comparer) : objectif hiérarchique, d'abord le plus de litres
   collectés, ensuite le moins de km. Les résultats sont évalués avec la même comptabilité.
 
@@ -141,37 +145,37 @@ les trois prochaines heures.
 20 fermes, 4 camions, 48 300 L (`data/sample_input.json`). Données synthétiques et prix modifiables :
 les chiffres illustrent la méthode.
 
-Plan optimal (`POST /fraicheur/solve`, 20 s) : 20 014 DT, tout le lait collecté (45 800 L en P1,
+Plan optimal (`POST /fraicheur/solve`, 6 s) : 20 014 DT, tout le lait collecté (45 800 L en P1,
 2 500 L en P2), 391 km, 4 camions, écart d'optimalité ≤ 4,1 %, 572 variables et 1 249 contraintes.
 
-**Scénarios** (`POST /fraicheur/scenarios`, 5 s par scénario)
+**Scénarios** (`POST /fraicheur/scenarios`, 5 s au plus par scénario, en parallèle)
 
 | Scénario | Profit (DT) | Écart | Part P1 | Km |
 |---|---|---|---|---|
 | Cas de base | 20 500 | | 100 % | 398 |
-| Approche classique (distance) | 16 081 | −4 419 | 53 % | 333 |
-| Un camion de moins | 16 952 | −3 547 | 62 % | 346 |
+| Approche classique (distance) | 16 253 | −4 247 | 68 % | 334 |
+| Un camion de moins | 16 810 | −3 690 | 61 % | 417 |
 | Gasoil +50 % | 20 347 | −153 | 100 % | 398 |
-| Routes lentes (−25 %) | 18 979 | −1 521 | 84 % | 379 |
-| Traites 1 h plus tard | 20 493 | −7 | 100 % | 404 |
+| Routes lentes (−25 %) | 18 953 | −1 547 | 85 % | 407 |
+| Traites 1 h plus tard | 20 500 | 0 | 100 % | 398 |
 | Lait P1 +20 % | 33 058 | +12 558 | 100 % | 398 |
-| Pic de production (+25 %) | 24 138 | +3 638 | 86 % | 461 |
-| Fermeture à 12:00 | 20 012 | −488 | 95 % | 391 |
+| Pic de production (+25 %) | 23 566 | +3 066 | 82 % | 490 |
+| Fermeture à 12:00 | 20 498 | −2 | 100 % | 398 |
 
-Tout le lait est collecté dans chaque scénario (60 375 L pour le pic de production). Le cas de base est
-recalculé en partant aussi des tournées trouvées par les scénarios : aucun écart ne vient d'un cas de base
-mal résolu. Contrôles à la main : la prime P1 donne 0,2 × 1,30 × 48 300 = 12 558 DT ; le gasoil plus cher
-coûte environ 0,5 × 0,77 DT/km × 398 km. Valoriser la fraîcheur rapporte 4 419 DT par jour par rapport à
-l'approche classique.
+Le cas de base est recalculé en partant aussi des tournées trouvées par les scénarios, et s'il s'améliore,
+les scénarios repartent de ses nouvelles tournées : aucun écart ne vient d'un cas de base mal résolu.
+Contrôles à la main : la prime P1 donne 0,2 × 1,30 × 48 300 = 12 558 DT ; le gasoil plus cher coûte environ
+0,5 × 0,77 DT/km × 398 km. Valoriser la fraîcheur rapporte 4 247 DT par jour par rapport à l'approche
+classique.
 
 **Pilotage de la journée** (`POST /fraicheur/simulations/compare`, bruit 10 %, graine 7 ; le plan fixe et
 la ré-optimisation partent du même plan du matin)
 
 | Pilotage | Journée calme | Journée perturbée |
 |---|---|---|
-| Approche classique, plan fixe | 16 560 DT, 48 300 L | 9 860 DT, 35 800 L |
-| Fraîcheur, plan fixe | 20 505 DT, 48 300 L | 17 795 DT, 46 000 L |
-| Fraîcheur, ré-optimisation | 20 505 DT, 48 300 L | 19 158 DT, 48 300 L |
+| Approche classique, plan fixe | 16 639 DT, 48 300 L | 11 179 DT, 40 100 L |
+| Fraîcheur, plan fixe | 20 257 DT, 48 300 L | 15 516 DT, 43 300 L |
+| Fraîcheur, ré-optimisation | 20 257 DT, 48 300 L | 19 156 DT, 48 300 L |
 
 Journée perturbée : panne du camion le plus chargé à 07:30, traite de F08 en retard d'une heure, accident
 de 10:00 à 11:30 (trajets ×1,6). La ré-optimisation confie les fermes du camion en panne aux autres camions
@@ -183,9 +187,9 @@ par recalcul) qui imite une machine lente :
 
 | Budget | Graine | Classique | Plan fixe | Ré-optimisation |
 |---|---|---|---|---|
-| normal | 7 | 9 860 | 17 795 | 19 158 |
-| normal | 11 | 9 857 | 16 947 | 18 757 |
-| normal | 23 | 9 859 | 18 292 | 18 652 |
+| normal | 7 | 11 179 | 15 516 | 19 156 |
+| normal | 11 | 11 696 | 15 510 | 17 942 |
+| normal | 23 | 11 176 | 16 679 | 18 653 |
 | réduit | 7 | 11 179 | 15 855 | 18 617 |
 | réduit | 11 | 11 696 | 14 088 | 17 076 |
 | réduit | 23 | 11 176 | 15 191 | 18 814 |
@@ -280,8 +284,8 @@ pytest collecte_fraicheur/tests
 ```
 
 Avec Docker, le service `fraicheur` (port 8006) passe par Nginx sous `/api/fraicheur/` ; la page du front
-est « Collecte fraîcheur ». Les scénarios et la comparaison des pilotages prennent environ une minute,
-d'où un délai Nginx de 300 s sur cette route.
+est « Collecte fraîcheur ». Les scénarios et la comparaison des pilotages lancent plusieurs calculs
+(20 à 60 s selon la machine) ; le délai Nginx de cette route est de 300 s.
 
 ---
 
