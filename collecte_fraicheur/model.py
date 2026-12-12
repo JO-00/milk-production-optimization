@@ -79,7 +79,7 @@ def static_todo(inp: CollectionInput) -> dict[str, FarmTodo]:
 
 
 def build_model(inp: CollectionInput, g: RoadGraph, starts: list[Start], todo: dict[str, FarmTodo],
-                factor: float = 1.0, objective: str | None = None):
+                factor: float = 1.0, objective: str | None = None, env=None):
     """Construit le modèle. Renvoie (modèle, variables, données utiles à la lecture)."""
     objective = objective or inp.solver.objective
     Q = inp.fleet.capacity_l
@@ -96,7 +96,7 @@ def build_model(inp: CollectionInput, g: RoadGraph, starts: list[Start], todo: d
     S = {s.key: s for s in starts}
     n_reload = sum(s.count * s.reloads for s in starts) if N else 0
     R = [f"R{k}" for k in range(1, n_reload + 1)]
-    loc = {**{s.key: s.node for s in starts}, **{j: j for j in N}, **{q: HUB_ID for q in R}, END: HUB_ID}
+    loc = {**{s.key: s.node for s in starts}, **{j: j for j in N}, **dict.fromkeys(R, HUB_ID), END: HUB_ID}
 
     def tau(i, j):
         return g.hours(loc[i], loc[j], factor)
@@ -119,7 +119,7 @@ def build_model(inp: CollectionInput, g: RoadGraph, starts: list[Start], todo: d
         arcs.append((j, END))
         arcs += [(j, q) for q in R] + [(q, j) for q in R]
 
-    m = gp.Model("collecte_fraicheur")
+    m = gp.Model("collecte_fraicheur", env=env)
     m.Params.OutputFlag = 0
     set_limits(m, inp.solver.time_limit)
     m.Params.MIPGap = inp.solver.mip_gap
@@ -201,7 +201,7 @@ def build_model(inp: CollectionInput, g: RoadGraph, starts: list[Start], todo: d
                 m.addConstr(es >= e[j] - H * (1 - x[s.key, j]))
             else:
                 m.addConstr(es >= tr[j] - H * (1 - x[s.key, j]))
-        for bi, (_, litres, ready) in enumerate(s.onboard):
+        for bi, (_, _, ready) in enumerate(s.onboard):
             for c, _ in all_cls:
                 wb[s.key, bi, c] = m.addVar(vtype=GRB.BINARY, name=f"wb_{s.key}_{bi}_{c}")
             m.addConstr(gp.quicksum(wb[s.key, bi, c] for c, _ in all_cls) == 1)
